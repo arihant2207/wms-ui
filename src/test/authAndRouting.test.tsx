@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -33,6 +33,12 @@ function mockLoginFlow(username: string, role: Role) {
     }
     if (url.endsWith("/api/auth/me/")) {
       return jsonResponse({ username, role });
+    }
+    if (url.endsWith("/api/locations/")) {
+      return jsonResponse({ server_time: "2026-11-27T12:00:00Z", locations: [] });
+    }
+    if (url.endsWith("/api/shuttle/")) {
+      return jsonResponse({ identifier: "SH-01", status: "idle", battery_percent: 85 });
     }
     return jsonResponse({ code: "not_found", message: "Not found", fields: {} }, 404);
   });
@@ -103,39 +109,52 @@ describe("Auth and role-based routing", () => {
   });
 
   it("shows different nav links per role", async () => {
+    let currentUser: { username: string; role: Role } = {
+      username: "tech1",
+      role: "technician",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/auth/me/")) {
+        return jsonResponse(currentUser);
+      }
+      if (url.endsWith("/api/locations/")) {
+        return jsonResponse({ server_time: "2026-11-27T12:00:00Z", locations: [] });
+      }
+      if (url.endsWith("/api/shuttle/")) {
+        return jsonResponse({ identifier: "SH-01", status: "idle", battery_percent: 85 });
+      }
+      return jsonResponse({ code: "not_found", message: "Not found", fields: {} }, 404);
+    });
+
     // Technician: Operations only
     setTokens({ access: "t-access", refresh: "t-refresh" });
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(jsonResponse({ username: "tech1", role: "technician" }));
-
-    const { unmount } = renderApp("/operations");
+    renderApp("/operations");
     await screen.findByRole("heading", { name: /warehouse operations/i });
-    expect(screen.getByRole("link", { name: "Operations" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Operations" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
-    unmount();
+    cleanup();
 
     // Auditor: Dashboard only
+    currentUser = { username: "aud1", role: "auditor" };
     setTokens({ access: "a-access", refresh: "a-refresh" });
-    fetchSpy.mockResolvedValueOnce(jsonResponse({ username: "aud1", role: "auditor" }));
-
-    const { unmount: unmountAuditor } = renderApp("/dashboard");
+    renderApp("/dashboard");
     await screen.findByRole("heading", { name: /auditor dashboard/i });
     expect(screen.queryByRole("link", { name: "Operations" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Dashboard" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
-    unmountAuditor();
+    cleanup();
 
     // Admin: Operations, Dashboard, and Users
+    currentUser = { username: "admin1", role: "admin" };
     setTokens({ access: "ad-access", refresh: "ad-refresh" });
-    fetchSpy.mockResolvedValueOnce(jsonResponse({ username: "admin1", role: "admin" }));
-
     renderApp("/admin/users");
     await screen.findByRole("heading", { name: /user administration/i });
-    expect(screen.getByRole("link", { name: "Operations" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Users" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Operations" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Dashboard" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Users" })).toBeInTheDocument();
   });
 
   it("shows Not allowed page when a role accesses an unauthorized route", async () => {
