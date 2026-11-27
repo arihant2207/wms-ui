@@ -159,9 +159,13 @@ describe("Auth and role-based routing", () => {
 
   it("shows Not allowed page when a role accesses an unauthorized route", async () => {
     setTokens({ access: "t-access", refresh: "t-refresh" });
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      jsonResponse({ username: "tech1", role: "technician" }),
-    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/auth/me/")) {
+        return jsonResponse({ username: "tech1", role: "technician" });
+      }
+      return jsonResponse({ code: "not_found", message: "Not found", fields: {} }, 404);
+    });
 
     renderApp("/dashboard");
 
