@@ -97,6 +97,31 @@ describe("Auth and role-based routing", () => {
     expect(screen.getByRole("button", { name: /sign in/i })).toBeEnabled();
   });
 
+  it("shows a clear rate-limit message when login returns 429", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      jsonResponse(
+        {
+          code: "throttled",
+          message: "Request was throttled. Expected available in 60 seconds.",
+          fields: {},
+        },
+        429,
+      ),
+    );
+
+    const user = userEvent.setup();
+    renderApp("/login");
+
+    await user.type(screen.getByLabelText(/username/i), "tech1");
+    await user.type(screen.getByLabelText(/password/i), "StrongPassword123!");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /too many login attempts/i,
+    );
+    expect(screen.getByRole("button", { name: /sign in/i })).toBeEnabled();
+  });
+
   it("redirects unauthenticated users from guarded routes to /login", async () => {
     renderApp("/operations");
 

@@ -54,7 +54,16 @@ npm run build
 
 The production bundle is output to `dist/`.
 
+## Security & Assets
+
+- `vercel.json` configures the SPA rewrite (`/(.*) -> /index.html`) alongside `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and a `Content-Security-Policy` (`frame-ancestors 'none'`, `connect-src 'self' https://wms-api-v9qu.onrender.com`).
+- `public/favicon.svg` provides the application SVG favicon.
+
 ## Screens
+
+### Login (`/login`)
+
+- Authenticates via `POST /api/auth/login/` and displays inline field errors as well as a clear rate-limit message when the API returns `429`.
 
 ### Operations (`/operations`)
 

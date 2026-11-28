@@ -50,8 +50,15 @@ export function LoginPage() {
       navigate(ROLE_DEFAULT_ROUTE[loggedInUser.role], { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {
-        setFormError(error.message);
-        setFieldErrors(error.fields);
+        if (error.status === 429) {
+          setFormError(
+            "Too many login attempts. Please wait a minute and try again.",
+          );
+          setFieldErrors({});
+        } else {
+          setFormError(error.message);
+          setFieldErrors(error.fields);
+        }
       } else {
         setFormError("Unable to sign in. Please try again.");
       }
