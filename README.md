@@ -2,6 +2,13 @@
 
 React + TypeScript + Vite frontend for the Warehouse Management System.
 
+## Live Deployment
+
+- **UI**: `https://wms-ui-olive.vercel.app`
+- **API**: `https://wms-api-v9qu.onrender.com`
+
+> **Note:** The API runs on Render's free tier and sleeps when idle, so the first request after inactivity can be slow (cold start).
+
 ## Prerequisites
 
 - Node.js 20+ and npm
@@ -75,5 +82,10 @@ Accessible to `admin` only:
 - **Create User**: Creates `auditor` or `technician` accounts with client-side password validation (12–128 characters, no leading/trailing spaces) and inline API field errors.
 - **Manage Users**: Lists users with role and active status; supports role changes (`auditor`/`technician` only, hidden for `admin` accounts), deactivate (with confirmation dialog) / reactivate, password reset, and clear display of backend safeguard errors.
 
+## Verification Record
 
-
+- **Local:** 41 backend tests ran `OK` with 1 skipped (the Postgres concurrency test). 21 frontend tests passed.
+- **Clean clone (local SQLite, using the existing virtualenv, so `pip install` was not tested):** after `migrate`, `seed_demo` succeeded with temporary `EVAL_*` values, and `/health/` returned `ok`.
+- **Hosted (Neon Postgres), checked manually:** `load`, `unload`, `location_occupied`, `pallet_number_in_use`, `barcode_in_use`, `transfer_point_not_storage`, `location_empty`.
+- **Hosted UI, checked manually:** all three roles (`admin`, `auditor`, `technician`).
+- **Not verified:** real concurrent requests on Postgres, and the `IntegrityError` fallback path.
