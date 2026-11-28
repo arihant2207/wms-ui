@@ -120,7 +120,7 @@ describe("Operations screen", () => {
     expect(screen.getByText("88%")).toBeInTheDocument();
   });
 
-  it("shows load form when selecting a free cell and validates fields client-side", async () => {
+  it("opens accessible Load dialog with preselected free cell and validates fields client-side", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
       if (url.endsWith("/api/auth/me/")) {
@@ -144,33 +144,54 @@ describe("Operations screen", () => {
     expect(
       screen.getByRole("heading", { name: "Location B1" }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText(/pallet number/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/barcode/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/product name/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/quantity/i)).toBeInTheDocument();
 
-    // Submit empty form -> validation errors appear
-    await user.click(screen.getByRole("button", { name: /load pallet/i }));
-    expect(screen.getByText("Pallet number is required.")).toBeInTheDocument();
-    expect(screen.getByText("Barcode is required.")).toBeInTheDocument();
-    expect(screen.getByText("Product name is required.")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: /load pallet into b1/i }),
+    );
+
+    const dialog = screen.getByRole("dialog", { name: /load pallet/i });
+    expect(dialog).toHaveAttribute("aria-modal", "true");
+
+    const locationSelect = within(dialog).getByLabelText(/destination location/i) as HTMLSelectElement;
+    expect(locationSelect.value).toBe("B1");
+    const optionValues = Array.from(locationSelect.options).map((opt) => opt.value);
+    expect(optionValues).not.toContain("A1");
+    expect(optionValues).not.toContain("B2");
+
+    expect(within(dialog).getByLabelText(/pallet number/i)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/barcode/i)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/product name/i)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/quantity/i)).toBeInTheDocument();
+
+    // Submit empty fields (clear destination first) -> validation errors appear
+    await user.selectOptions(locationSelect, "");
+    await user.click(within(dialog).getByRole("button", { name: /^load pallet$/i }));
+    expect(within(dialog).getByText("Destination location is required.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Pallet number is required.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Barcode is required.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Product name is required.")).toBeInTheDocument();
     expect(
-      screen.getByText(/quantity must be a whole number between 1 and 1,000,000/i),
+      within(dialog).getByText(/quantity must be a whole number between 1 and 1,000,000/i),
     ).toBeInTheDocument();
 
     // Exceed max length on pallet_number (51 chars)
-    await user.type(screen.getByLabelText(/pallet number/i), "P".repeat(51));
-    await user.type(screen.getByLabelText(/barcode/i), "BC-999");
-    await user.type(screen.getByLabelText(/product name/i), "Widgets");
-    await user.type(screen.getByLabelText(/quantity/i), "10");
-    await user.click(screen.getByRole("button", { name: /load pallet/i }));
+    await user.selectOptions(locationSelect, "B1");
+    await user.type(within(dialog).getByLabelText(/pallet number/i), "P".repeat(51));
+    await user.type(within(dialog).getByLabelText(/barcode/i), "BC-999");
+    await user.type(within(dialog).getByLabelText(/product name/i), "Widgets");
+    await user.type(within(dialog).getByLabelText(/quantity/i), "10");
+    await user.click(within(dialog).getByRole("button", { name: /^load pallet$/i }));
 
     expect(
-      screen.getByText("Pallet number must be at most 50 characters."),
+      within(dialog).getByText("Pallet number must be at most 50 characters."),
     ).toBeInTheDocument();
+
+    // Escape closes dialog
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: /load pallet/i })).not.toBeInTheDocument();
   });
 
-  it("shows 409 location_occupied message and triggers a map refetch", async () => {
+  it("shows 409 location_occupied message in Load dialog and triggers a map refetch", async () => {
     let locationFetchCount = 0;
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
@@ -203,15 +224,20 @@ describe("Operations screen", () => {
     renderOperations();
 
     await user.click(await screen.findByRole("button", { name: "B1, free" }));
-    await user.type(screen.getByLabelText(/pallet number/i), "P-500");
-    await user.type(screen.getByLabelText(/barcode/i), "BC-500");
-    await user.type(screen.getByLabelText(/product name/i), "Bolts");
-    await user.type(screen.getByLabelText(/quantity/i), "25");
-    await user.click(screen.getByRole("button", { name: /load pallet/i }));
+    await user.click(
+      screen.getByRole("button", { name: /load pallet into b1/i }),
+    );
+    const dialog = screen.getByRole("dialog", { name: /load pallet/i });
+    await user.type(within(dialog).getByLabelText(/pallet number/i), "P-500");
+    await user.type(within(dialog).getByLabelText(/barcode/i), "BC-500");
+    await user.type(within(dialog).getByLabelText(/product name/i), "Bolts");
+    await user.type(within(dialog).getByLabelText(/quantity/i), "25");
+    await user.click(within(dialog).getByRole("button", { name: /^load pallet$/i }));
 
-    expect(
-      await screen.findByText("Location 'B1' is already occupied."),
-    ).toBeInTheDocument();
+    const alerts = await within(dialog).findAllByText(
+      "Location 'B1' is already occupied.",
+    );
+    expect(alerts.length).toBeGreaterThanOrEqual(1);
     expect(locationFetchCount).toBe(2);
     expect(fetchSpy).toHaveBeenCalledWith(
       expect.stringMatching(/\/api\/pallets\/load\/$/),
@@ -304,5 +330,137 @@ describe("Operations screen", () => {
     expect(
       await screen.findByRole("group", { name: /warehouse locations/i }),
     ).toBeInTheDocument();
+  });
+
+  it("allows auditor to view map and pallet details in strictly read-only mode", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/auth/me/")) {
+        return jsonResponse({ username: "aud1", role: "auditor" });
+      }
+      if (url.endsWith("/api/locations/")) {
+        return jsonResponse(DEFAULT_LOCATIONS_RESPONSE);
+      }
+      if (url.endsWith("/api/shuttle/")) {
+        return jsonResponse(DEFAULT_SHUTTLE);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const user = userEvent.setup();
+    renderOperations();
+
+    await screen.findByRole("group", { name: /warehouse locations/i });
+    expect(
+      screen.queryByRole("button", { name: /load pallet/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "B1, free" }));
+    expect(
+      screen.getByText(/storage location B1 is currently free/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /load pallet/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "B2, occupied, pallet P-123" }),
+    );
+    expect(screen.getByText("BC-123")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /unload pallet/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("polls every 3s, refreshes on visibilitychange, avoids overlapping requests, keeps selected details current, and preserves Load dialog input", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let locationCalls = 0;
+      let currentResponse: LocationsResponse = DEFAULT_LOCATIONS_RESPONSE;
+      let holdSecondPoll = false;
+      let resolveHeldPoll: ((res: Response) => void) | null = null;
+
+      vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+        const url = String(input);
+        if (url.endsWith("/api/auth/me/")) {
+          return Promise.resolve(
+            jsonResponse({ username: "tech1", role: "technician" }),
+          );
+        }
+        if (url.endsWith("/api/locations/")) {
+          locationCalls += 1;
+          if (holdSecondPoll && locationCalls === 2) {
+            return new Promise<Response>((resolve) => {
+              resolveHeldPoll = resolve;
+            });
+          }
+          return Promise.resolve(jsonResponse(currentResponse));
+        }
+        if (url.endsWith("/api/shuttle/")) {
+          return Promise.resolve(jsonResponse(DEFAULT_SHUTTLE));
+        }
+        return Promise.resolve(jsonResponse({}, 404));
+      });
+
+      const user = userEvent.setup({
+        advanceTimers: (ms) => vi.advanceTimersByTime(ms),
+      });
+      renderOperations();
+
+      await screen.findByRole("group", { name: /warehouse locations/i });
+      expect(locationCalls).toBe(1);
+
+      // Select B2 to observe live updates on selected pallet details
+      await user.click(
+        screen.getByRole("button", { name: "B2, occupied, pallet P-123" }),
+      );
+      const detailPanel = screen.getByRole("complementary");
+      expect(within(detailPanel).getByText("Widget Alpha")).toBeInTheDocument();
+
+      // Open Load dialog and type values; background poll must not reset them
+      await user.click(screen.getByRole("button", { name: /^load pallet$/i }));
+      const dialog = screen.getByRole("dialog", { name: /load pallet/i });
+      const palletInput = within(dialog).getByLabelText(/pallet number/i) as HTMLInputElement;
+      await user.type(palletInput, "P-DRAFT");
+
+      // Hold the 2nd poll in-flight and verify a 3rd interval tick does not overlap
+      holdSecondPoll = true;
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(locationCalls).toBe(2);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(locationCalls).toBe(2);
+
+      // Update B2 pallet product name and resolve held poll
+      currentResponse = {
+        ...DEFAULT_LOCATIONS_RESPONSE,
+        server_time: "2026-11-27T12:00:03Z",
+        locations: DEFAULT_LOCATIONS_RESPONSE.locations.map((loc) =>
+          loc.code === "B2" && loc.pallet
+            ? {
+                ...loc,
+                pallet: { ...loc.pallet, product_name: "Widget Beta" },
+              }
+            : loc,
+        ),
+      };
+      holdSecondPoll = false;
+      resolveHeldPoll!(jsonResponse(currentResponse));
+
+      expect(
+        await within(detailPanel).findByText("Widget Beta"),
+      ).toBeInTheDocument();
+      expect(palletInput.value).toBe("P-DRAFT");
+
+      // Visibility change to visible triggers immediate refresh
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        value: "visible",
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(locationCalls).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

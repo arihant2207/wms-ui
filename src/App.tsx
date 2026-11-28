@@ -7,6 +7,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotAllowedPage } from "./pages/NotAllowedPage";
 import { OperationsPage } from "./pages/OperationsPage";
+import { ShuttlePage } from "./pages/ShuttlePage";
 
 function HomeRedirect() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -42,8 +43,16 @@ export function AppRoutes() {
         <Route
           path="/operations"
           element={
-            <ProtectedRoute allowedRoles={["technician", "admin"]}>
+            <ProtectedRoute allowedRoles={["technician", "auditor", "admin"]}>
               <OperationsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/shuttle"
+          element={
+            <ProtectedRoute allowedRoles={["technician", "auditor", "admin"]}>
+              <ShuttlePage />
             </ProtectedRoute>
           }
         />

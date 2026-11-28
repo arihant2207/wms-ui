@@ -8,6 +8,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/operations", label: "Operations" },
+  { to: "/shuttle", label: "Shuttle" },
   { to: "/dashboard", label: "Dashboard" },
   { to: "/admin/users", label: "Users" },
 ];

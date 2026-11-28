@@ -153,34 +153,67 @@ describe("Auth and role-based routing", () => {
       return jsonResponse({ code: "not_found", message: "Not found", fields: {} }, 404);
     });
 
-    // Technician: Operations only
+    // Technician: Operations and Shuttle only
     setTokens({ access: "t-access", refresh: "t-refresh" });
     renderApp("/operations");
     await screen.findByRole("heading", { name: /warehouse operations/i });
     expect(await screen.findByRole("link", { name: "Operations" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Shuttle" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
     cleanup();
 
-    // Auditor: Dashboard only
+    // Auditor: Operations (read-only), Shuttle, and Dashboard
     currentUser = { username: "aud1", role: "auditor" };
     setTokens({ access: "a-access", refresh: "a-refresh" });
     renderApp("/dashboard");
     await screen.findByRole("heading", { name: /auditor dashboard/i });
-    expect(screen.queryByRole("link", { name: "Operations" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Operations" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Shuttle" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Dashboard" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Users" })).not.toBeInTheDocument();
     cleanup();
 
-    // Admin: Operations, Dashboard, and Users
+    // Admin: Operations, Shuttle, Dashboard, and Users
     currentUser = { username: "admin1", role: "admin" };
     setTokens({ access: "ad-access", refresh: "ad-refresh" });
     renderApp("/admin/users");
     await screen.findByRole("heading", { name: /user administration/i });
     expect(await screen.findByRole("link", { name: "Operations" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Shuttle" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Dashboard" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Users" })).toBeInTheDocument();
   });
+
+  it.each<Role>(["technician", "auditor", "admin"])(
+    "allows %s to view the dedicated Shuttle status page",
+    async (role) => {
+      setTokens({ access: "valid-access", refresh: "valid-refresh" });
+      vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.endsWith("/api/auth/me/")) {
+          return jsonResponse({ username: `${role}1`, role });
+        }
+        if (url.endsWith("/api/shuttle/")) {
+          return jsonResponse({
+            identifier: "SHUTTLE-99",
+            status: "moving",
+            battery_percent: 72,
+          });
+        }
+        return jsonResponse({ code: "not_found", message: "Not found", fields: {} }, 404);
+      });
+
+      renderApp("/shuttle");
+
+      expect(
+        await screen.findByRole("heading", { level: 1, name: /shuttle status/i }),
+      ).toBeInTheDocument();
+      expect(await screen.findByText("SHUTTLE-99")).toBeInTheDocument();
+      expect(screen.getByText("moving")).toBeInTheDocument();
+      expect(screen.getByText("72%")).toBeInTheDocument();
+    },
+  );
 
   it("shows Not allowed page when a role accesses an unauthorized route", async () => {
     setTokens({ access: "t-access", refresh: "t-refresh" });

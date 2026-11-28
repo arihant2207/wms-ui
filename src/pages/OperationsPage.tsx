@@ -1,25 +1,36 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import { getLocations, getShuttle } from "../api/warehouse";
+import { useAuth } from "../auth/AuthContext";
 import { CellDetailPanel } from "../components/CellDetailPanel";
+import { LoadPalletDialog } from "../components/LoadPalletDialog";
 import { ShuttleCard } from "../components/ShuttleCard";
 import { WarehouseGrid } from "../components/WarehouseGrid";
 import type { ShuttleStatus, WarehouseLocation } from "../types/warehouse";
 
-const POLL_INTERVAL_MS = 10_000;
+const POLL_INTERVAL_MS = 3_000;
 
 export function OperationsPage() {
+  const { user } = useAuth();
+  const canManageStock =
+    user?.role === "technician" || user?.role === "admin";
+
   const [locations, setLocations] = useState<WarehouseLocation[]>([]);
   const [serverTime, setServerTime] = useState<string | null>(null);
   const [shuttle, setShuttle] = useState<ShuttleStatus | null>(null);
   const [shuttleError, setShuttleError] = useState<string | null>(null);
 
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const [isLoadDialogOpen, setIsLoadDialogOpen] = useState(false);
+  const [loadInitialCode, setLoadInitialCode] = useState<string | undefined>(
+    undefined,
+  );
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [initialError, setInitialError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const isMountedRef = useRef(true);
+  const isMapRequestInFlightRef = useRef(false);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -29,10 +40,18 @@ export function OperationsPage() {
   }, []);
 
   const fetchMapData = useCallback(async () => {
-    const data = await getLocations();
-    if (!isMountedRef.current) return;
-    setLocations(data.locations);
-    setServerTime(data.server_time);
+    if (isMapRequestInFlightRef.current) {
+      return;
+    }
+    isMapRequestInFlightRef.current = true;
+    try {
+      const data = await getLocations();
+      if (!isMountedRef.current) return;
+      setLocations(data.locations);
+      setServerTime(data.server_time);
+    } finally {
+      isMapRequestInFlightRef.current = false;
+    }
   }, []);
 
   const fetchShuttleData = useCallback(async () => {
@@ -110,6 +129,12 @@ export function OperationsPage() {
     setSuccessMessage(null);
   };
 
+  const handleOpenLoadDialog = (locationCode?: string) => {
+    setLoadInitialCode(locationCode);
+    setIsLoadDialogOpen(true);
+    setSuccessMessage(null);
+  };
+
   const selectedLocation =
     locations.find((loc) => loc.code === selectedCode) ?? null;
 
@@ -171,6 +196,22 @@ export function OperationsPage() {
             </p>
           )}
         </div>
+
+        {canManageStock && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() =>
+              handleOpenLoadDialog(
+                selectedLocation?.state === "free"
+                  ? selectedLocation.code
+                  : undefined,
+              )
+            }
+          >
+            Load pallet
+          </button>
+        )}
       </div>
 
       {successMessage && (
@@ -198,10 +239,23 @@ export function OperationsPage() {
 
         <CellDetailPanel
           selectedLocation={selectedLocation}
+          canManageStock={canManageStock}
+          onOpenLoadDialog={handleOpenLoadDialog}
           onRefreshMap={fetchMapData}
           onOperationSuccess={(msg) => setSuccessMessage(msg)}
         />
       </div>
+
+      {canManageStock && (
+        <LoadPalletDialog
+          isOpen={isLoadDialogOpen}
+          locations={locations}
+          initialLocationCode={loadInitialCode}
+          onClose={() => setIsLoadDialogOpen(false)}
+          onRefreshMap={fetchMapData}
+          onOperationSuccess={(msg) => setSuccessMessage(msg)}
+        />
+      )}
     </div>
   );
 }

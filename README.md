@@ -11,7 +11,7 @@ React + TypeScript + Vite frontend for the Warehouse Management System.
 
 ## Prerequisites
 
-- Node.js 20+ and npm
+- **Node.js 22.12+** (or Node 24+; required by `vitest@5.x`, while `vite@6.x` supports Node 18+/20+/22+ and `@playwright/test` requires Node 20+) and npm
 - Running `wms-api` backend (see `../wms-api/README.md`)
 
 ## Environment Variables
@@ -22,9 +22,16 @@ Copy `.env.example` to `.env` and set the API base URL:
 cp .env.example .env
 ```
 
+The app reads `VITE_API_BASE_URL`, falling back to `API_BASE_URL`, then `REACT_APP_API_BASE_URL`.
+
 | Variable | Description | Example |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | Base URL of the Django REST API (no trailing slash) | `http://localhost:8000` |
+| `VITE_API_BASE_URL` | Base URL of the Django REST API (no trailing slash) | `http://127.0.0.1:8000` |
+| `API_BASE_URL` | Fallback API base URL (also used by E2E API helpers) | `http://127.0.0.1:8000` |
+| `REACT_APP_API_BASE_URL` | Secondary fallback API base URL | `http://127.0.0.1:8000` |
+| `HOST` / `PORT` | Optional host and port for `npm start` | `127.0.0.1` / `5173` |
+| `UI_BASE_URL` / `BASE_URL` | E2E target UI URL (default `http://127.0.0.1:5173`) | `http://127.0.0.1:5173` |
+| `PLAYWRIGHT_JSON_OUTPUT_FILE` | Playwright JSON report path (default `playwright-report/results.json`) | `playwright-report/results.json` |
 
 `.env` is git-ignored and should not be committed.
 
@@ -32,15 +39,26 @@ cp .env.example .env
 
 ```bash
 npm install
+npx playwright install chromium
 ```
 
 ## Run Development Server
 
 ```bash
-npm run dev
+npm start
 ```
 
+(`npm run dev` also starts Vite; `npm start` honours `HOST` and `PORT`.)
+
 ## Run Tests
+
+Unit tests (Vitest, ignores `e2e/`):
+
+```bash
+npm run test:unit
+```
+
+End-to-end tests (Playwright, Chromium only, against already-running local UI and API; requires `EVAL_ADMIN_USERNAME`/`PASSWORD`, `EVAL_AUDITOR_USERNAME`/`PASSWORD`, `EVAL_TECHNICIAN_USERNAME`/`PASSWORD` in the environment):
 
 ```bash
 npm test
@@ -67,13 +85,20 @@ The production bundle is output to `dist/`.
 
 ### Operations (`/operations`)
 
-Accessible to `technician` and `admin` roles:
+Accessible to all roles (`technician`, `admin`, and read-only for `auditor`):
 
 - **Shuttle Status**: Displays the shuttle identifier, current status, and battery percentage (both text and progress bar).
-- **5×5 Warehouse Map**: Renders locations `A1`–`E5` in row-major order with distinct non-colour state indicators (`Transfer point`, `Free`, `Occupied`) and a legend. `A1` is the transfer point and is non-selectable. Polls `GET /api/locations/` every 10 seconds while the tab is visible and displays the API `server_time`.
+- **5×5 Warehouse Map**: Renders locations `A1`–`E5` in row-major order with green (free), red (occupied), and striped (`A1` transfer point) styling plus distinct text/icon indicators and a legend. `A1` is the transfer point and is non-selectable. Polls `GET /api/locations/` every 3 seconds while the tab is visible (and refreshes immediately when becoming visible, without overlapping requests) and displays the API `server_time`.
 - **Location Details Panel**:
-  - Selecting a **free** cell opens the Load form (`pallet_number`, `barcode`, `product_name`, `quantity`) with client-side validation and `POST /api/pallets/load/`.
-  - Selecting an **occupied** cell displays pallet details and an **Unload pallet** action with a confirmation dialog before calling `POST /api/locations/{code}/unload/`.
+  - Selecting a **free** cell displays its status; `technician` and `admin` roles can open the **Load Pallet** dialog with that cell preselected (`auditor` is strictly read-only).
+  - Selecting an **occupied** cell displays live pallet details; `technician` and `admin` roles also get an **Unload pallet** action with a confirmation dialog before calling `POST /api/locations/{code}/unload/`.
+- **Load Pallet Dialog** (`technician` and `admin`): Accessible modal (`Escape` to close, focus trapping) with `pallet_number`, `barcode`, `product_name`, `quantity`, and a destination selector limited to free storage locations (never `A1`).
+
+### Shuttle (`/shuttle`)
+
+Accessible to all roles (`technician`, `auditor`, `admin`):
+
+- Dedicated Shuttle Status page displaying `identifier`, `status`, and `battery_percent` from `GET /api/shuttle/`.
 
 ### Auditor Dashboard (`/dashboard`)
 

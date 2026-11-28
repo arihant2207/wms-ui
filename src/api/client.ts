@@ -35,7 +35,10 @@ export function registerLogoutHandler(handler: LogoutHandler | null): void {
 }
 
 export function getApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL as string | undefined;
+  const configured =
+    (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
+    (import.meta.env.API_BASE_URL as string | undefined) ||
+    (import.meta.env.REACT_APP_API_BASE_URL as string | undefined);
   return (configured ?? "").replace(/\/+$/, "");
 }
 

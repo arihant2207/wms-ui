@@ -22,9 +22,9 @@ export const ROLE_DEFAULT_ROUTE: Record<Role, string> = {
 };
 
 export const ROLE_ALLOWED_ROUTES: Record<Role, string[]> = {
-  technician: ["/operations"],
-  auditor: ["/dashboard"],
-  admin: ["/operations", "/dashboard", "/admin/users"],
+  technician: ["/operations", "/shuttle"],
+  auditor: ["/operations", "/shuttle", "/dashboard"],
+  admin: ["/operations", "/shuttle", "/dashboard", "/admin/users"],
 };
 
 export function isRouteAllowedForRole(role: Role, path: string): boolean {
