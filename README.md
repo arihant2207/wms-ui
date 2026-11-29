@@ -72,6 +72,16 @@ npm test
 | Frontend unit | 27 passed, build succeeded |
 | Backend | 46 tests OK, 1 skipped (Postgres concurrency) |
 
+### Playwright approach
+
+Tests run against a running local UI and API with seeded demo accounts, using one worker. Role credentials come from the EVAL_* variables. Stock tests pick free cells, use unique IDs and clean up loaded stock.
+
+Covered: login and navigation per role; load through the dialog, pallet details and unload; duplicate pallet number error; auditor access to the map (no stock actions on a free cell), the dashboard and the shuttle page; an API change appearing on an open map within 5 seconds; creating and deactivating a user, who then cannot log in; a 390px mobile check for horizontal overflow and dialog fit.
+
+A clean clone from GitHub on separate ports passed 7 of 7 in two consecutive runs.
+
+Gaps: Chromium and local servers only. Not checked end to end: auditor view of an occupied cell, shuttle identifier and status values, dashboard figures and chart, form validation, password reset, role change, admin safeguards, inventory pagination, token expiry and concurrent loads.
+
 ## Environment variables
 
 ### UI
