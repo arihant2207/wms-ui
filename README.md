@@ -5,7 +5,7 @@ A 5x5 warehouse (A1 is the transfer point, 24 storage locations) with pallet loa
 ## Links
 
 - UI repository: https://github.com/arihant2207/wms-ui
-- API repository: https://github.com/arihant2207/wms-api ([setup README](https://github.com/arihant2207/wms-api/blob/master/README.md))
+- API repository: https://github.com/arihant2207/wms-api ([setup README](https://github.com/arihant2207/wms-api/blob/8bad5d10afe47a07b6b2486dbc50734b4e11cb1d/README.md))
 - Hosted UI: https://wms-ui-olive.vercel.app
 - Login: https://wms-ui-olive.vercel.app/login
 - Hosted API: https://wms-api-v9qu.onrender.com
